@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台灣彩券近10期自動對獎與電腦快選儀表板</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.75); opacity: 0.3; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-ball {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Brand & Subtitle -->
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-600 text-white font-black text-lg shadow-sm">彩</span>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+              台灣彩券近10期自動對獎與電腦快選儀表板
+            </h1>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">
+            近 10 期開獎紀錄・永久固定養牌自動對獎・電腦快選簽注
+          </p>
+        </div>
+
+        <!-- Game Switcher & Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          <!-- Segmented Tab Switcher -->
+          <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200" role="tablist">
+            <button id="tab-super" onclick="switchGame('super')"
+              class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer">
+              威力彩 (6/38 + 第2區)
+            </button>
+            <button id="tab-big" onclick="switchGame('big')"
+              class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer">
+              大樂透 (6/49 + 特別號)
+            </button>
+          </div>
+
+          <button onclick="openModal('rules-modal')"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs sm:text-sm font-semibold shadow-xs transition cursor-pointer">
+            <span>📖</span>
+            <span>中獎規則說明</span>
+          </button>
+
+          <button onclick="openModal('update-modal')"
+            class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+            <span>🔄</span>
+            <span>更新開獎資料</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Status Indicator Banner -->
+      <div class="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <div class="flex items-center gap-2">
+          <span id="data-source-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="data-source-text">目前顯示預設近10期資料，可點擊「更新開獎資料」同步最新期別</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> 命中一般號碼</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span> 命中第2區／特別號</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top KPI Summary Strip -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+        <div class="text-xs font-semibold text-slate-500">近 10 期累計中獎注數</div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpi-win-count" class="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">0</span>
+          <span class="text-sm font-medium text-slate-500">注</span>
+        </div>
+        <div id="kpi-win-sub" class="mt-1 text-xs text-slate-400">包含永久固定與額外對獎組</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+        <div class="text-xs font-semibold text-slate-500">近 10 期固定獎金合計</div>
+        <div class="mt-2 flex items-baseline gap-1.5">
+          <span class="text-sm font-bold text-emerald-600">NT$</span>
+          <span id="kpi-total-prize" class="text-2xl sm:text-3xl font-black text-emerald-600 tabular-nums">0</span>
+        </div>
+        <div id="kpi-floating-note" class="mt-1 text-xs text-slate-400">尚未命中浮動大獎級別</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+        <div class="text-xs font-semibold text-slate-500">近 10 期最高命中紀錄</div>
+        <div id="kpi-best-hit" class="mt-2 text-lg sm:text-xl font-extrabold text-indigo-600 truncate">
+          尚無中獎紀錄
+        </div>
+        <div id="kpi-best-period" class="mt-1 text-xs text-slate-400 tabular-nums">—</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+        <div class="text-xs font-semibold text-slate-500">開獎資料期別範圍</div>
+        <div id="kpi-period-range" class="mt-2 text-base sm:text-lg font-extrabold text-slate-800 tabular-nums">
+          —
+        </div>
+        <div id="kpi-date-range" class="mt-1 text-xs text-slate-400 tabular-nums">共 10 期開獎資料</div>
+      </div>
+    </section>
+
+    <!-- 2-Column Main Workspace (Left ~40% / 5 cols, Right ~60% / 7 cols) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN (5 cols on lg) -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- Card 1: Fixed Numbers & 10-Draw Performance -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs">
+          <div class="flex items-center justify-between gap-2 pb-4 border-b border-slate-100">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <span>🎯 我的固定養牌與近10期戰績</span>
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">永久寫入網頁，換裝置或清快取皆自動載入</p>
+            </div>
+            <button onclick="toggleCustomForm()"
+              class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer shrink-0">
+              + 臨時加一組
+            </button>
+          </div>
+
+          <!-- Optional Collapsible Form to Add Extra Ticket -->
+          <form id="extra-ticket-form" onsubmit="handleAddExtraTicket(event)"
+            class="hidden mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">新增臨時對獎組（存於本機瀏覽器）</span>
+              <button type="button" onclick="toggleCustomForm()" class="text-xs text-slate-400 hover:text-slate-600">✕ 關閉</button>
+            </div>
+            <div>
+              <input id="extra-label" type="text" maxlength="16" placeholder="備註名稱（例如：今日自選號）"
+                class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label id="extra-main-hint" class="block text-[11px] font-semibold text-slate-500 mb-1">請輸入 6 個不重複號碼 (01~38)</label>
+              <div class="grid grid-cols-6 gap-1.5">
+                <input type="number" id="ex-m1" min="1" max="49" required placeholder="01" class="ex-num text-center py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold tabular-nums" />
+                <input type="number" id="ex-m2" min="1" max="49" required placeholder="02" class="ex-num text-center py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold tabular-nums" />
+                <input type="number" id="ex-m3" min="1" max="49" required placeholder="03" class="ex-num text-center py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold tabular-nums" />
+                <input type="number" id="ex-m4" min="1" max="49" required placeholder="04" class="ex-num text-center py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold tabular-nums" />
+                <input type="number" id="ex-m5" min="1" max="49" required placeholder="05" class="ex-num text-center py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold tabular-nums" />
+                <input type="number" id="ex-m6" min="1" max="49" required placeholder="06" class="ex-num text-center py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold tabular-nums" />
+              </div>
+            </div>
+            <div id="extra-zone2-wrap" class="flex items-center gap-2">
+              <label class="text-[11px] font-semibold text-amber-700">第2區 (01~08)：</label>
+              <input type="number" id="ex-sp" min="1" max="8" placeholder="08"
+                class="w-16 text-center py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-bold text-amber-700 tabular-nums" />
+            </div>
+            <button type="submit"
+              class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition cursor-pointer">
+              確認加入並立即對獎
+            </button>
+          </form>
+
+          <!-- Active Tickets List -->
+          <div id="tickets-list-container" class="mt-4 space-y-3">
+            <!-- Rendered by JS -->
+          </div>
+        </section>
+
+        <!-- Card 2: Random Quick-Pick Generator Card -->
+        <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs relative overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <span>🎲 電腦快選 / 隨機簽注區</span>
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">點擊產生幸運號碼，可直接複製或加入對獎</p>
+            </div>
+
+            <!-- Quick Toggle Pill inside Card -->
+            <div class="inline-flex p-0.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-bold">
+              <button id="qp-mode-super" onclick="setQuickPickGame('super')"
+                class="px-2.5 py-1 rounded-md transition cursor-pointer">
+                威力彩
+              </button>
+              <button id="qp-mode-big" onclick="setQuickPickGame('big')"
+                class="px-2.5 py-1 rounded-md transition cursor-pointer">
+                大樂透
+              </button>
+            </div>
+          </div>
+
+          <!-- Generated Balls Display -->
+          <div class="my-5 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col items-center justify-center">
+            <div id="qp-game-caption" class="text-[11px] font-bold tracking-wider uppercase text-slate-400 mb-3">
+              威力彩電腦快選號碼（已由小到大排序）
+            </div>
+            <div id="qp-balls-container" class="flex items-center justify-center flex-wrap gap-2 sm:gap-2.5">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button onclick="generateQuickPick(true)"
+              class="sm:col-span-3 py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer">
+              <span>🎲 點我隨機一組</span>
+            </button>
+            <button onclick="copyQuickPick()"
+              class="sm:col-span-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <span>📋 複製號碼</span>
+            </button>
+            <button onclick="addQuickPickToCheck()"
+              class="sm:col-span-2 py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <span>➕ 順便加入對獎</span>
+            </button>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN (7 cols on lg): Latest 10 Draws Breakdown -->
+      <section class="lg:col-span-7 space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 px-5 py-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 id="draws-section-title" class="text-base sm:text-lg font-extrabold text-slate-900">
+              威力彩・最近 10 期開獎與對獎明細
+            </h2>
+            <p class="text-xs text-slate-500 mt-0.5">由最新一期往下排列，自動標示命中號碼與中獎金額</p>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 cursor-pointer select-none">
+            <input id="only-win-toggle" type="checkbox" onchange="renderAll()" class="rounded text-indigo-600 focus:ring-indigo-500" />
+            <span>僅顯示有中獎期別</span>
+          </label>
+        </div>
+
+        <!-- 10 Draw Cards Container -->
+        <div id="draws-list-container" class="space-y-4">
+          <!-- Rendered by JS -->
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 mt-10 py-5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+      <div>台灣彩券近10期自動對獎與電腦快選儀表板・獎項規則依據台灣彩券官方公告</div>
+      <div>實際派彩金額與開獎號碼請以台灣彩券官方網站公告為準</div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: Official Prize Rules Modal                                   -->
+  <!-- ===================================================================== -->
+  <div id="rules-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-3xl w-full max-h-[88vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">📖 台灣彩券官方中獎規則與獎金對照表</h3>
+        <button onclick="closeModal('rules-modal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 font-bold cursor-pointer">✕</button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-6 text-sm">
+        <!-- Super Lotto Rules -->
+        <div>
+          <h4 class="font-extrabold text-indigo-700 text-base mb-2 flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-xs">威力彩</span>
+            <span>第一區 01~38 選 6 碼 ＋ 第二區 01~08 選 1 碼</span>
+          </h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-4 font-bold">獎項</th>
+                  <th class="py-2.5 px-4 font-bold">中獎條件</th>
+                  <th class="py-2.5 px-4 font-bold">獎金方式</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 tabular-nums">
+                <tr class="bg-amber-50/40"><td class="py-2 px-4 font-bold text-amber-700">頭獎</td><td class="py-2 px-4">第一區 6 碼全中 ＋ 第二區中</td><td class="py-2 px-4 font-semibold text-amber-700">浮動獎金（總獎金 89% 均分）</td></tr>
+                <tr class="bg-amber-50/40"><td class="py-2 px-4 font-bold text-amber-700">貳獎</td><td class="py-2 px-4">第一區 6 碼全中</td><td class="py-2 px-4 font-semibold text-amber-700">浮動獎金（總獎金 11% 均分）</td></tr>
+                <tr><td class="py-2 px-4 font-bold">參獎</td><td class="py-2 px-4">第一區中 5 碼 ＋ 第二區中</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 150,000</td></tr>
+                <tr><td class="py-2 px-4 font-bold">肆獎</td><td class="py-2 px-4">第一區中 5 碼</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 20,000</td></tr>
+                <tr><td class="py-2 px-4 font-bold">伍獎</td><td class="py-2 px-4">第一區中 4 碼 ＋ 第二區中</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 4,000</td></tr>
+                <tr><td class="py-2 px-4 font-bold">陸獎</td><td class="py-2 px-4">第一區中 4 碼</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 800</td></tr>
+                <tr><td class="py-2 px-4 font-bold">柒獎</td><td class="py-2 px-4">第一區中 3 碼 ＋ 第二區中</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 400</td></tr>
+                <tr><td class="py-2 px-4 font-bold">捌獎</td><td class="py-2 px-4">第一區中 2 碼 ＋ 第二區中</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 200</td></tr>
+                <tr><td class="py-2 px-4 font-bold">玖獎</td><td class="py-2 px-4">第一區中 3 碼</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 100</td></tr>
+                <tr><td class="py-2 px-4 font-bold">普獎</td><td class="py-2 px-4">第一區中 1 碼 ＋ 第二區中</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 100</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Big Lotto Rules -->
+        <div>
+          <h4 class="font-extrabold text-amber-700 text-base mb-2 flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-xs">大樂透</span>
+            <span>01~49 選 6 碼（開出 6 個正獎號 ＋ 1 個特別號）</span>
+          </h4>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-4 font-bold">獎項</th>
+                  <th class="py-2.5 px-4 font-bold">中獎條件</th>
+                  <th class="py-2.5 px-4 font-bold">獎金方式</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 tabular-nums">
+                <tr class="bg-amber-50/40"><td class="py-2 px-4 font-bold text-amber-700">頭獎</td><td class="py-2 px-4">6 個正獎號全中</td><td class="py-2 px-4 font-semibold text-amber-700">浮動獎金（總獎金 82% 均分）</td></tr>
+                <tr class="bg-amber-50/40"><td class="py-2 px-4 font-bold text-amber-700">貳獎</td><td class="py-2 px-4">中任 5 個正獎號 ＋ 特別號</td><td class="py-2 px-4 font-semibold text-amber-700">浮動獎金（總獎金 6.5% 均分）</td></tr>
+                <tr class="bg-amber-50/40"><td class="py-2 px-4 font-bold text-amber-700">參獎</td><td class="py-2 px-4">中任 5 個正獎號</td><td class="py-2 px-4 font-semibold text-amber-700">浮動獎金（總獎金 7% 均分）</td></tr>
+                <tr class="bg-amber-50/40"><td class="py-2 px-4 font-bold text-amber-700">肆獎</td><td class="py-2 px-4">中任 4 個正獎號 ＋ 特別號</td><td class="py-2 px-4 font-semibold text-amber-700">浮動獎金（總獎金 4.5% 均分）</td></tr>
+                <tr><td class="py-2 px-4 font-bold">伍獎</td><td class="py-2 px-4">中任 4 個正獎號</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 2,000</td></tr>
+                <tr><td class="py-2 px-4 font-bold">陸獎</td><td class="py-2 px-4">中任 3 個正獎號 ＋ 特別號</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 1,000</td></tr>
+                <tr><td class="py-2 px-4 font-bold">柒獎</td><td class="py-2 px-4">中任 2 個正獎號 ＋ 特別號</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 400</td></tr>
+                <tr><td class="py-2 px-4 font-bold">普獎</td><td class="py-2 px-4">中任 3 個正獎號</td><td class="py-2 px-4 font-bold text-emerald-700">NT$ 400</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button onclick="closeModal('rules-modal')" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer">
+          我瞭解了
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: Update Draws Modal (3 Methods)                               -->
+  <!-- ===================================================================== -->
+  <div id="update-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full shadow-xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-slate-900">🔄 更新開獎資料（威力彩 & 大樂透）</h3>
+        <button onclick="closeModal('update-modal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 font-bold cursor-pointer">✕</button>
+      </div>
+
+      <!-- Modal Method Tabs -->
+      <div class="grid grid-cols-3 bg-slate-50 border-b border-slate-200 text-xs sm:text-sm font-bold">
+        <button id="m-tab-api" onclick="switchUpdateTab('api')" class="py-3 px-2 border-b-2 border-indigo-600 text-indigo-600 bg-white cursor-pointer">
+          1. 一鍵抓取官網最新10期
+        </button>
+        <button id="m-tab-paste" onclick="switchUpdateTab('paste')" class="py-3 px-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
+          2. 智慧貼上新聞文字
+        </button>
+        <button id="m-tab-manual" onclick="switchUpdateTab('manual')" class="py-3 px-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
+          3. 手動輸入最新一期
+        </button>
+      </div>
+
+      <div class="p-6">
+        <!-- Tab 1: Local Proxy Python API Fetch -->
+        <div id="m-pane-api" class="space-y-4">
+          <div class="p-4 rounded-xl bg-indigo-50/70 border border-indigo-100 text-xs text-slate-700 space-y-2 leading-relaxed">
+            <div class="font-bold text-indigo-900 text-sm">如何一鍵向台灣彩券官網抓取最新 10 期？</div>
+            <p>因瀏覽器安全政策（CORS），網頁需透過本機輕量級 Python 代理腳本連線至台彩官方 API：</p>
+            <ol class="list-decimal list-inside space-y-1 text-slate-600">
+              <li>點擊下方 <strong>「📥 下載本機抓號程式 (lottery_server.py)」</strong> 儲存到電腦。</li>
+              <li>在終端機執行：<code class="px-1.5 py-0.5 rounded bg-white border border-indigo-200 font-mono text-indigo-700">python3 lottery_server.py</code>（需有 <code class="font-mono">requests</code> 套件或使用內建標準庫）。</li>
+              <li>點擊下方 <strong>「🚀 立即同步官網最新 10 期」</strong> 即可自動更新威力彩與大樂透。</li>
+            </ol>
+            <div class="pt-1">
+              <button type="button" onclick="downloadPythonProxyScript()"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-300 font-bold text-xs shadow-2xs transition cursor-pointer">
+                <span>📥 下載本機抓號程式 (lottery_server.py)</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">本機代理 API 網址</label>
+            <input id="api-url-input" type="text" value="http://localhost:8765/api/lottery"
+              class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <button type="button" onclick="restoreDefaultDraws()"
+              class="text-xs font-semibold text-slate-500 hover:text-slate-800 underline cursor-pointer">
+              還原預設近 10 期範例資料
+            </button>
+            <button id="btn-sync-api" type="button" onclick="syncFromLocalProxy()"
+              class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+              🚀 立即同步官網最新 10 期
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Smart Paste News Text -->
+        <div id="m-pane-paste" class="hidden space-y-4">
+          <p class="text-xs text-slate-600 leading-relaxed">
+            直接從新聞網站或台彩公告複製開獎文字貼入下方（支援一次貼入多期），系統會自動擷取 9 碼期別、日期與大小順序 7 個獎號。
+          </p>
+          <div class="flex items-center gap-5 text-xs font-bold">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" name="paste-target" value="super" checked class="text-indigo-600" />
+              <span>匯入至「威力彩」</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input type="radio" name="paste-target" value="big" class="text-amber-600" />
+              <span>匯入至「大樂透」</span>
+            </label>
+          </div>
+          <textarea id="paste-textarea" rows="5"
+            placeholder="貼上範例：&#10;第115000096期 2026/12/03 開獎號碼：04, 11, 18, 25, 31, 36 第二區：03"
+            class="w-full p-3.5 rounded-xl bg-slate-50 border border-slate-300 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          <div class="flex justify-end">
+            <button type="button" onclick="handleSmartPasteImport()"
+              class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+              ✨ 自動解析並更新開獎清單
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Manual Insert Single Draw -->
+        <form id="m-pane-manual" onsubmit="handleManualDrawSubmit(event)" class="hidden space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">彩種</label>
+              <select id="man-game" onchange="updateManualFormLabels()"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-bold text-slate-800">
+                <option value="super">威力彩 (6/38 + 第2區)</option>
+                <option value="big">大樂透 (6/49 + 特別號)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">期別 (9碼)</label>
+              <input id="man-period" type="text" placeholder="115000096" required
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">開獎日期</label>
+              <input id="man-date" type="text" placeholder="2026/12/03" required
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-300 text-xs sm:text-sm font-mono" />
+            </div>
+          </div>
+
+          <div>
+            <label id="man-main-label" class="block text-xs font-bold text-slate-600 mb-1">6 個正獎號碼 (01~38)</label>
+            <div class="grid grid-cols-6 gap-2">
+              <input type="number" id="man-n1" min="1" max="49" required class="text-center py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold tabular-nums" />
+              <input type="number" id="man-n2" min="1" max="49" required class="text-center py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold tabular-nums" />
+              <input type="number" id="man-n3" min="1" max="49" required class="text-center py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold tabular-nums" />
+              <input type="number" id="man-n4" min="1" max="49" required class="text-center py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold tabular-nums" />
+              <input type="number" id="man-n5" min="1" max="49" required class="text-center py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold tabular-nums" />
+              <input type="number" id="man-n6" min="1" max="49" required class="text-center py-2 rounded-xl bg-slate-50 border border-slate-300 text-sm font-bold tabular-nums" />
+            </div>
+          </div>
+
+          <div>
+            <label id="man-sp-label" class="block text-xs font-bold text-amber-700 mb-1">第2區號碼 (01~08)</label>
+            <input type="number" id="man-sp" min="1" max="49" required
+              class="w-24 text-center py-2 rounded-xl bg-amber-50 border border-amber-300 text-sm font-bold text-amber-800 tabular-nums" />
+          </div>
+
+          <div class="flex justify-end pt-1">
+            <button type="submit"
+              class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+              新增本期並重新對獎
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PERMANENT FIXED NUMBERS (Hardcoded - Always Auto-Loaded on Any Device)
+    // =========================================================================
+    const PERMANENT_TICKETS = {
+      super: [
+        {
+          id: 'perm-super-1',
+          label: '固定養牌',
+          main: [1, 12, 16, 23, 30, 35],
+          special: 8,
+          isPermanent: true
+        }
+      ],
+      big: [
+        {
+          id: 'perm-big-1',
+          label: '固定養牌 #1',
+          main: [2, 8, 12, 13, 16, 23],
+          isPermanent: true
+        },
+        {
+          id: 'perm-big-2',
+          label: '固定養牌 #2',
+          main: [1, 12, 16, 23, 30, 35],
+          isPermanent: true
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 2. PRE-LOADED 10 REALISTIC SAMPLE DRAWS (Late Nov 2026)
+    // =========================================================================
+    const DEFAULT_DRAWS = {
+      super: [
+        { period: '115000095', date: '2026/11/30', main: [1, 12, 19, 23, 31, 35], special: 8 },
+        { period: '115000094', date: '2026/11/26', main: [3, 14, 16, 22, 30, 37], special: 2 },
+        { period: '115000093', date: '2026/11/23', main: [5, 11, 16, 24, 29, 35], special: 8 },
+        { period: '115000092', date: '2026/11/19', main: [2, 9, 18, 25, 33, 38], special: 4 },
+        { period: '115000091', date: '2026/11/16', main: [1, 7, 12, 23, 28, 36], special: 5 },
+        { period: '115000090', date: '2026/11/12', main: [4, 10, 15, 21, 30, 34], special: 8 },
+        { period: '115000089', date: '2026/11/09', main: [6, 13, 19, 26, 32, 37], special: 1 },
+        { period: '115000088', date: '2026/11/05', main: [1, 8, 16, 23, 30, 35], special: 3 },
+        { period: '115000087', date: '2026/11/02', main: [7, 14, 20, 27, 31, 38], special: 6 },
+        { period: '115000086', date: '2026/10/29', main: [2, 12, 17, 22, 29, 35], special: 8 }
+      ],
+      big: [
+        { period: '115000105', date: '2026/12/01', main: [2, 8, 16, 23, 34, 45], special: 12 },
+        { period: '115000104', date: '2026/11/27', main: [1, 12, 19, 23, 30, 41], special: 35 },
+        { period: '115000103', date: '2026/11/24', main: [5, 11, 18, 26, 37, 48], special: 13 },
+        { period: '115000102', date: '2026/11/20', main: [2, 13, 16, 28, 39, 44], special: 8 },
+        { period: '115000101', date: '2026/11/17', main: [4, 9, 21, 31, 42, 49], special: 17 },
+        { period: '115000100', date: '2026/11/13', main: [1, 8, 12, 23, 35, 46], special: 30 },
+        { period: '115000099', date: '2026/11/10', main: [3, 14, 22, 29, 38, 47], special: 25 },
+        { period: '115000098', date: '2026/11/06', main: [2, 8, 12, 15, 27, 40], special: 23 },
+        { period: '115000097', date: '2026/11/03', main: [6, 17, 24, 33, 43, 48], special: 11 },
+        { period: '115000096', date: '2026/10/30', main: [1, 12, 16, 20, 30, 35], special: 9 }
+      ]
+    };
+
+    const STORAGE_KEYS = {
+      DRAWS: 'tw_lottery_draws_v2',
+      EXTRA_TICKETS: 'tw_lottery_extra_tickets_v2',
+      IS_SYNCED: 'tw_lottery_is_synced_v2'
+    };
+
+    // Application State
+    let activeGame = 'super';        // 'super' | 'big'
+    let quickPickGame = 'super';     // 'super' | 'big'
+    let currentQuickPick = null;     // { game, main: [], special: number|null }
+    let drawsStore = loadDraws();
+    let extraTicketsStore = loadExtraTickets();
+
+    // =========================================================================
+    // 3. STORAGE & HELPERS
+    // =========================================================================
+    function loadDraws() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.DRAWS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.super) && Array.isArray(parsed.big)) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to parse draws from localStorage:', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_DRAWS));
+    }
+
+    function saveDraws(isSynced = false) {
+      localStorage.setItem(STORAGE_KEYS.DRAWS, JSON.stringify(drawsStore));
+      if (isSynced) {
+        localStorage.setItem(STORAGE_KEYS.IS_SYNCED, 'true');
+      }
+      updateDataSourceBanner();
+    }
+
+    function loadExtraTickets() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.EXTRA_TICKETS);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.super) && Array.isArray(parsed.big)) {
+            return parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to parse extra tickets:', e);
+      }
+      return { super: [], big: [] };
+    }
+
+    function saveExtraTickets() {
+      localStorage.setItem(STORAGE_KEYS.EXTRA_TICKETS, JSON.stringify(extraTicketsStore));
+    }
+
+    function getActiveTickets(game) {
+      return [
+        ...(PERMANENT_TICKETS[game] || []),
+        ...(extraTicketsStore[game] || [])
+      ];
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function formatDateWithWeekday(dateStr) {
+      const clean = dateStr.replace(/-/g, '/');
+      const parts = clean.split('/');
+      if (parts.length === 3) {
+        const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        if (!isNaN(d.getTime())) {
+          const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+          return `${clean} (${weekdays[d.getDay()]})`;
+        }
+      }
+      return clean;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================================
+    // 4. OFFICIAL TAIWAN LOTTERY PRIZE RULES ENGINE
+    // =========================================================================
+    function checkSuperLotto(ticket, draw) {
+      const matchedMain = ticket.main.filter(num => draw.main.includes(num));
+      const mainHits = matchedMain.length;
+      const specialHit = Number(ticket.special) === Number(draw.special);
+
+      let prizeName = null;
+      let fixedAmount = 0;
+      let isFloating = false;
+      let rankScore = 0; // Higher is better
+
+      if (mainHits === 6 && specialHit) {
+        prizeName = '頭獎'; isFloating = true; rankScore = 100;
+      } else if (mainHits === 6 && !specialHit) {
+        prizeName = '貳獎'; isFloating = true; rankScore = 90;
+      } else if (mainHits === 5 && specialHit) {
+        prizeName = '參獎'; fixedAmount = 150000; rankScore = 80;
+      } else if (mainHits === 5 && !specialHit) {
+        prizeName = '肆獎'; fixedAmount = 20000; rankScore = 70;
+      } else if (mainHits === 4 && specialHit) {
+        prizeName = '伍獎'; fixedAmount = 4000; rankScore = 60;
+      } else if (mainHits === 4 && !specialHit) {
+        prizeName = '陸獎'; fixedAmount = 800; rankScore = 50;
+      } else if (mainHits === 3 && specialHit) {
+        prizeName = '柒獎'; fixedAmount = 400; rankScore = 40;
+      } else if (mainHits === 2 && specialHit) {
+        prizeName = '捌獎'; fixedAmount = 200; rankScore = 30;
+      } else if (mainHits === 3 && !specialHit) {
+        prizeName = '玖獎'; fixedAmount = 100; rankScore = 20;
+      } else if (mainHits === 1 && specialHit) {
+        prizeName = '普獎'; fixedAmount = 100; rankScore = 10;
+      }
+
+      const hitText = `中 ${mainHits} 碼${specialHit ? ' + 第2區' : ''}`;
+      return {
+        isWin: Boolean(prizeName),
+        prizeName,
+        fixedAmount,
+        isFloating,
+        matchedMain,
+        mainHits,
+        specialHit,
+        hitText,
+        rankScore
+      };
+    }
+
+    function checkBigLotto(ticket, draw) {
+      const matchedMain = ticket.main.filter(num => draw.main.includes(num));
+      const mainHits = matchedMain.length;
+      const specialHit = ticket.main.includes(Number(draw.special));
+
+      let prizeName = null;
+      let fixedAmount = 0;
+      let isFloating = false;
+      let rankScore = 0;
+
+      if (mainHits === 6) {
+        prizeName = '頭獎'; isFloating = true; rankScore = 100;
+      } else if (mainHits === 5 && specialHit) {
+        prizeName = '貳獎'; isFloating = true; rankScore = 90;
+      } else if (mainHits === 5) {
+        prizeName = '參獎'; isFloating = true; rankScore = 80;
+      } else if (mainHits === 4 && specialHit) {
+        prizeName = '肆獎'; isFloating = true; rankScore = 70;
+      } else if (mainHits === 4) {
+        prizeName = '伍獎'; fixedAmount = 2000; rankScore = 60;
+      } else if (mainHits === 3 && specialHit) {
+        prizeName = '陸獎'; fixedAmount = 1000; rankScore = 50;
+      } else if (mainHits === 2 && specialHit) {
+        prizeName = '柒獎'; fixedAmount = 400; rankScore = 40;
+      } else if (mainHits === 3) {
+        prizeName = '普獎'; fixedAmount = 400; rankScore = 30;
+      }
+
+      const hitText = `中 ${mainHits} 碼${specialHit ? ' + 特別號' : ''}`;
+      return {
+        isWin: Boolean(prizeName),
+        prizeName,
+        fixedAmount,
+        isFloating,
+        matchedMain,
+        mainHits,
+        specialHit,
+        hitText,
+        rankScore
+      };
+    }
+
+    function evaluateTicket(game, ticket, draw) {
+      return game === 'super'
+        ? checkSuperLotto(ticket, draw)
+        : checkBigLotto(ticket, draw);
+    }
+
+    // =========================================================================
+    // 5. GAME SWITCHING & RENDERING
+    // =========================================================================
+    function switchGame(game) {
+      activeGame = game;
+      const btnSuper = document.getElementById('tab-super');
+      const btnBig = document.getElementById('tab-big');
+
+      if (game === 'super') {
+        btnSuper.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer bg-indigo-600 text-white shadow-xs';
+        btnBig.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+      } else {
+        btnBig.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer bg-amber-500 text-white shadow-xs';
+        btnSuper.className = 'px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+      }
+
+      // Sync Quick-Pick game mode when switching main tab
+      setQuickPickGame(game);
+
+      // Update extra ticket form constraints
+      const isSuper = game === 'super';
+      document.getElementById('extra-main-hint').textContent = isSuper
+        ? '請輸入 6 個不重複號碼 (01~38)'
+        : '請輸入 6 個不重複號碼 (01~49)';
+      document.querySelectorAll('.ex-num').forEach(el => {
+        el.max = isSuper ? 38 : 49;
+      });
+      const z2Wrap = document.getElementById('extra-zone2-wrap');
+      const z2Input = document.getElementById('ex-sp');
+      if (isSuper) {
+        z2Wrap.classList.remove('hidden');
+        z2Input.required = true;
+      } else {
+        z2Wrap.classList.add('hidden');
+        z2Input.required = false;
+      }
+
+      renderAll();
+    }
+
+    function updateDataSourceBanner() {
+      const isSynced = localStorage.getItem(STORAGE_KEYS.IS_SYNCED) === 'true';
+      const dot = document.getElementById('data-source-dot');
+      const text = document.getElementById('data-source-text');
+      if (isSynced) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        text.textContent = '已載入您更新的最新開獎資料（儲存於本機瀏覽器）';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        text.textContent = '目前顯示預設近10期資料，可點擊「更新開獎資料」同步最新期別';
+      }
+    }
+
+    function renderAll() {
+      const draws = (drawsStore[activeGame] || []).slice(0, 10);
+      const tickets = getActiveTickets(activeGame);
+
+      // Compute stats per ticket & overall KPIs
+      let totalWins = 0;
+      let totalFixedPrize = 0;
+      let floatingWins = [];
+      let bestResult = null; // { rankScore, hitText, prizeName, period }
+
+      const ticketStatsMap = new Map();
+      tickets.forEach(t => {
+        ticketStatsMap.set(t.id, { winCount: 0, fixedSum: 0, floatingCount: 0 });
+      });
+
+      draws.forEach(draw => {
+        tickets.forEach(ticket => {
+          const res = evaluateTicket(activeGame, ticket, draw);
+          if (res.isWin) {
+            totalWins++;
+            totalFixedPrize += res.fixedAmount;
+            const st = ticketStatsMap.get(ticket.id);
+            st.winCount++;
+            st.fixedSum += res.fixedAmount;
+            if (res.isFloating) {
+              st.floatingCount++;
+              floatingWins.push(`${res.prizeName} (第${draw.period}期)`);
+            }
+            if (!bestResult || res.rankScore > bestResult.rankScore) {
+              bestResult = {
+                rankScore: res.rankScore,
+                hitText: res.hitText,
+                prizeName: res.prizeName,
+                period: draw.period
+              };
+            }
+          }
+        });
+      });
+
+      // Update Top KPI Strip
+      document.getElementById('kpi-win-count').textContent = totalWins;
+      document.getElementById('kpi-win-sub').textContent = `共比對 ${tickets.length} 組號碼 × ${draws.length} 期`;
+      document.getElementById('kpi-total-prize').textContent = totalFixedPrize.toLocaleString();
+      document.getElementById('kpi-floating-note').textContent = floatingWins.length > 0
+        ? `🎉 含浮動大獎：${floatingWins.join('、')}`
+        : '尚未命中浮動大獎級別';
+
+      if (bestResult) {
+        document.getElementById('kpi-best-hit').textContent = `${bestResult.hitText} (${bestResult.prizeName})`;
+        document.getElementById('kpi-best-period').textContent = `出現於第 ${bestResult.period} 期`;
+      } else {
+        document.getElementById('kpi-best-hit').textContent = '尚無中獎紀錄';
+        document.getElementById('kpi-best-period').textContent = '持續養牌累積好運';
+      }
+
+      if (draws.length > 0) {
+        const newest = draws[0];
+        const oldest = draws[draws.length - 1];
+        document.getElementById('kpi-period-range').textContent = `第 ${oldest.period} ～ ${newest.period} 期`;
+        document.getElementById('kpi-date-range').textContent = `${oldest.date} 至 ${newest.date}（共 ${draws.length} 期）`;
+      }
+
+      renderTicketsCard(tickets, ticketStatsMap);
+      renderDrawsColumn(draws, tickets);
+    }
+
+    function renderTicketsCard(tickets, ticketStatsMap) {
+      const container = document.getElementById('tickets-list-container');
+      const isSuper = activeGame === 'super';
+
+      container.innerHTML = tickets.map(ticket => {
+        const stats = ticketStatsMap.get(ticket.id) || { winCount: 0, fixedSum: 0, floatingCount: 0 };
+        const mainBalls = ticket.main.map(n => `
+          <span class="w-8 h-8 rounded-full bg-slate-800 text-white font-bold text-xs flex items-center justify-center tabular-nums shadow-2xs">
+            ${pad2(n)}
+          </span>
+        `).join('');
+
+        const zone2Ball = isSuper ? `
+          <span class="text-slate-300 font-bold text-xs">+</span>
+          <span class="w-8 h-8 rounded-full bg-amber-500 text-white font-extrabold text-xs flex items-center justify-center tabular-nums shadow-2xs" title="第二區">
+            ${pad2(ticket.special)}
+          </span>
+        ` : '';
+
+        const perfBadge = stats.winCount > 0
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold tabular-nums">
+               🏆 中獎 ${stats.winCount} 次・NT$ ${stats.fixedSum.toLocaleString()}${stats.floatingCount > 0 ? ' + 浮動獎' : ''}
+             </span>`
+          : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-xs font-medium">
+               近10期未中獎
+             </span>`;
+
+        const badgeOrDelete = ticket.isPermanent
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">
+               🔒 永久固定
+             </span>`
+          : `<div class="flex items-center gap-1.5">
+               <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold">臨時對獎</span>
+               <button onclick="deleteExtraTicket('${ticket.id}')" title="刪除此組"
+                 class="text-slate-400 hover:text-rose-600 text-xs font-bold px-1.5 py-0.5 rounded hover:bg-rose-50 transition cursor-pointer">
+                 ✕
+               </button>
+             </div>`;
+
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/90 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-sm font-extrabold text-slate-800">${escapeHtml(ticket.label)}</span>
+              ${badgeOrDelete}
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              ${mainBalls}
+              ${zone2Ball}
+            </div>
+            <div class="pt-1 flex items-center justify-between">
+              ${perfBadge}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDrawsColumn(draws, tickets) {
+      const container = document.getElementById('draws-list-container');
+      const isSuper = activeGame === 'super';
+      const onlyWin = document.getElementById('only-win-toggle').checked;
+
+      document.getElementById('draws-section-title').textContent = isSuper
+        ? '威力彩・最近 10 期開獎與對獎明細'
+        : '大樂透・最近 10 期開獎與對獎明細';
+
+      const htmlCards = draws.map((draw, idx) => {
+        // Evaluate all active tickets against this draw
+        const evalList = tickets.map(ticket => ({
+          ticket,
+          result: evaluateTicket(activeGame, ticket, draw)
+        }));
+
+        const hasAnyWin = evalList.some(item => item.result.isWin);
+        if (onlyWin && !hasAnyWin) return '';
+
+        // Determine which numbers in this draw matched ANY active ticket
+        const matchedMainMap = new Map(); // number -> [ticketLabel, ...]
+        const matchedSpecialOwners = [];
+
+        evalList.forEach(({ ticket, result }) => {
+          result.matchedMain.forEach(num => {
+            if (!matchedMainMap.has(num)) matchedMainMap.set(num, []);
+            matchedMainMap.get(num).push(ticket.label);
+          });
+          if (result.specialHit) {
+            matchedSpecialOwners.push(ticket.label);
+          }
+        });
+
+        // Render Winning Balls
+        const mainBallsHtml = draw.main.map(num => {
+          const owners = matchedMainMap.get(num);
+          if (owners && owners.length > 0) {
+            return `
+              <div title="命中「${escapeHtml(owners.join('、'))}」"
+                class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-emerald-500 text-white ring-2 ring-emerald-200 font-extrabold text-sm sm:text-base flex items-center justify-center tabular-nums shadow-xs cursor-help">
+                ${pad2(num)}
+              </div>
+            `;
+          }
+          return `
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-100 text-slate-800 border border-slate-200 font-bold text-sm sm:text-base flex items-center justify-center tabular-nums">
+              ${pad2(num)}
+            </div>
+          `;
+        }).join('');
+
+        const isSpMatched = matchedSpecialOwners.length > 0;
+        const specialBallHtml = `
+          <div class="flex items-center gap-2 pl-2.5 sm:pl-3 border-l border-slate-200">
+            <span class="text-[11px] font-bold ${isSuper ? 'text-amber-700' : 'text-blue-700'}">
+              ${isSuper ? '第2區' : '特別號'}
+            </span>
+            <div ${isSpMatched ? `title="命中「${escapeHtml(matchedSpecialOwners.join('、'))}」"` : ''}
+              class="w-9 h-9 sm:w-10 sm:h-10 rounded-full font-extrabold text-sm sm:text-base flex items-center justify-center tabular-nums ${
+                isSpMatched
+                  ? 'bg-amber-500 text-white ring-2 ring-amber-200 shadow-xs cursor-help'
+                  : (isSuper
+                      ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                      : 'bg-blue-50 text-blue-800 border border-blue-200')
+              }">
+              ${pad2(draw.special)}
+            </div>
+          </div>
+        `;
+
+        // Per-Ticket Breakdown Rows
+        const breakdownRowsHtml = evalList.map(({ ticket, result }) => {
+          if (result.isWin) {
+            const prizeText = result.isFloating
+              ? `${result.prizeName} (浮動獎金)`
+              : `${result.prizeName} NT$ ${result.fixedAmount.toLocaleString()}`;
+            return `
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-50 to-emerald-50 border border-amber-200/80 text-xs sm:text-sm">
+                <div class="flex items-center gap-2 font-bold text-slate-800">
+                  <span>${escapeHtml(ticket.label)}：</span>
+                  <span class="text-emerald-700">${result.hitText}</span>
+                </div>
+                <span class="font-extrabold text-amber-800 tabular-nums">
+                  🎉 ${prizeText}
+                </span>
+              </div>
+            `;
+          }
+          return `
+            <div class="flex items-center justify-between gap-2 px-3.5 py-1.5 rounded-xl bg-slate-50 text-xs text-slate-500">
+              <span class="font-semibold text-slate-600">${escapeHtml(ticket.label)}</span>
+              <span>未中獎 (${result.hitText})</span>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <article class="bg-white rounded-2xl border ${hasAnyWin ? 'border-emerald-300 ring-1 ring-emerald-100' : 'border-slate-200'} p-4 sm:p-5 shadow-xs transition">
+            <!-- Top Row: Period, Date & Winning Numbers -->
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="text-sm sm:text-base font-extrabold text-slate-900 tabular-nums">
+                  第 ${draw.period} 期
+                </span>
+                <span class="text-xs font-medium text-slate-500 tabular-nums">
+                  ${formatDateWithWeekday(draw.date)}
+                </span>
+                ${idx === 0 ? '<span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[11px] font-bold">最新一期</span>' : ''}
+              </div>
+
+              <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                ${mainBallsHtml}
+                ${specialBallHtml}
+              </div>
+            </div>
+
+            <!-- Per-Ticket Auto-Check Results -->
+            <div class="mt-3.5 pt-3 border-t border-slate-100 space-y-2">
+              ${breakdownRowsHtml}
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      container.innerHTML = htmlCards || `
+        <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+          近 10 期內目前沒有符合「僅顯示有中獎期別」的紀錄，取消勾選可查看完整 10 期開獎號碼。
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. RANDOM QUICK-PICK GENERATOR
+    // =========================================================================
+    function setQuickPickGame(game) {
+      quickPickGame = game;
+      const btnSuper = document.getElementById('qp-mode-super');
+      const btnBig = document.getElementById('qp-mode-big');
+      if (game === 'super') {
+        btnSuper.className = 'px-2.5 py-1 rounded-md transition cursor-pointer bg-indigo-600 text-white';
+        btnBig.className = 'px-2.5 py-1 rounded-md transition cursor-pointer text-slate-600 hover:text-slate-900';
+      } else {
+        btnBig.className = 'px-2.5 py-1 rounded-md transition cursor-pointer bg-amber-500 text-white';
+        btnSuper.className = 'px-2.5 py-1 rounded-md transition cursor-pointer text-slate-600 hover:text-slate-900';
+      }
+      generateQuickPick(false);
+    }
+
+    function generateQuickPick(animate = true) {
+      const isSuper = quickPickGame === 'super';
+      const maxMain = isSuper ? 38 : 49;
+
+      // Fisher-Yates shuffle for unbiased random selection
+      const pool = Array.from({ length: maxMain }, (_, i) => i + 1);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const main = pool.slice(0, 6).sort((a, b) => a - b);
+      const special = isSuper ? Math.floor(Math.random() * 8) + 1 : null;
+
+      currentQuickPick = { game: quickPickGame, main, special };
+
+      document.getElementById('qp-game-caption').textContent = isSuper
+        ? '威力彩電腦快選號碼（第一區 01~38 ＋ 第二區 01~08）'
+        : '大樂透電腦快選號碼（01~49 選 6 碼）';
+
+      const container = document.getElementById('qp-balls-container');
+      const animClass = animate ? 'animate-ball' : '';
+
+      const mainHtml = main.map((num, idx) => `
+        <div style="animation-delay: ${idx * 30}ms"
+          class="${animClass} w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-slate-800 to-indigo-950 text-white font-extrabold text-sm sm:text-base flex items-center justify-center tabular-nums shadow-sm">
+          ${pad2(num)}
+        </div>
+      `).join('');
+
+      const specialHtml = isSuper ? `
+        <span class="text-slate-400 font-extrabold text-sm px-0.5">+</span>
+        <div style="animation-delay: 200ms"
+          class="${animClass} w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white font-black text-sm sm:text-base flex items-center justify-center tabular-nums shadow-sm">
+          ${pad2(special)}
+        </div>
+      ` : '';
+
+      container.innerHTML = mainHtml + specialHtml;
+    }
+
+    function copyQuickPick() {
+      if (!currentQuickPick) return;
+      const mainStr = currentQuickPick.main.map(pad2).join(', ');
+      const text = currentQuickPick.game === 'super'
+        ? `威力彩電腦快選：${mainStr} ｜ 第二區：${pad2(currentQuickPick.special)}`
+        : `大樂透電腦快選：${mainStr}`;
+
+      // Reliable clipboard copy inside sandboxed iframes & modern browsers
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`已複製：${text}`, 'success');
+      } catch (err) {
+        showToast('複製失敗，請手動選取號碼', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function addQuickPickToCheck() {
+      if (!currentQuickPick) return;
+      const targetGame = currentQuickPick.game;
+      const count = (extraTicketsStore[targetGame]?.length || 0) + 1;
+
+      extraTicketsStore[targetGame].push({
+        id: 'extra-' + Date.now(),
+        label: `電腦快選 #${count}`,
+        main: [...currentQuickPick.main],
+        special: currentQuickPick.special,
+        isPermanent: false
+      });
+
+      saveExtraTickets();
+      if (activeGame !== targetGame) {
+        switchGame(targetGame);
+      } else {
+        renderAll();
+      }
+      showToast('已將電腦快選號碼加入對獎清單並完成近10期比對！', 'success');
+    }
+
+    // =========================================================================
+    // 7. EXTRA CUSTOM TICKETS MANAGEMENT
+    // =========================================================================
+    function toggleCustomForm() {
+      const form = document.getElementById('extra-ticket-form');
+      form.classList.toggle('hidden');
+    }
+
+    function handleAddExtraTicket(e) {
+      e.preventDefault();
+      const isSuper = activeGame === 'super';
+      const maxNum = isSuper ? 38 : 49;
+      const label = document.getElementById('extra-label').value.trim() || `臨時養牌 #${(extraTicketsStore[activeGame]?.length || 0) + 1}`;
+
+      const nums = [];
+      for (let i = 1; i <= 6; i++) {
+        const val = parseInt(document.getElementById(`ex-m${i}`).value, 10);
+        if (isNaN(val) || val < 1 || val > maxNum) {
+          showToast(`號碼必須介於 01 ~ ${maxNum}`, 'error');
+          return;
+        }
+        nums.push(val);
+      }
+
+      const unique = Array.from(new Set(nums)).sort((a, b) => a - b);
+      if (unique.length !== 6) {
+        showToast('6 個號碼不可重複！', 'error');
+        return;
+      }
+
+      let sp = null;
+      if (isSuper) {
+        sp = parseInt(document.getElementById('ex-sp').value, 10);
+        if (isNaN(sp) || sp < 1 || sp > 8) {
+          showToast('威力彩第2區必須介於 01 ~ 08', 'error');
+          return;
+        }
+      }
+
+      extraTicketsStore[activeGame].push({
+        id: 'extra-' + Date.now(),
+        label,
+        main: unique,
+        special: sp,
+        isPermanent: false
+      });
+
+      saveExtraTickets();
+      e.target.reset();
+      toggleCustomForm();
+      renderAll();
+      showToast(`已新增「${label}」並完成近10期自動對獎！`, 'success');
+    }
+
+    function deleteExtraTicket(id) {
+      extraTicketsStore[activeGame] = extraTicketsStore[activeGame].filter(t => t.id !== id);
+      saveExtraTickets();
+      renderAll();
+      showToast('已移除該組臨時對獎號碼', 'info');
+    }
+
+    // =========================================================================
+    // 8. UPDATE DRAWS MODAL (LOCAL PROXY, SMART PASTE, MANUAL INPUT)
+    // =========================================================================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      if (id === 'update-modal') {
+        document.getElementById('man-game').value = activeGame;
+        updateManualFormLabels();
+      }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function switchUpdateTab(tab) {
+      ['api', 'paste', 'manual'].forEach(key => {
+        const btn = document.getElementById(`m-tab-${key}`);
+        const pane = document.getElementById(`m-pane-${key}`);
+        if (key === tab) {
+          btn.className = 'py-3 px-2 border-b-2 border-indigo-600 text-indigo-600 bg-white cursor-pointer';
+          pane.classList.remove('hidden');
+        } else {
+          btn.className = 'py-3 px-2 border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer';
+          pane.classList.add('hidden');
+        }
+      });
+    }
+
+    function updateManualFormLabels() {
+      const isSuper = document.getElementById('man-game').value === 'super';
+      document.getElementById('man-main-label').textContent = isSuper
+        ? '6 個正獎號碼 (01~38)'
+        : '6 個正獎號碼 (01~49)';
+      document.getElementById('man-sp-label').textContent = isSuper
+        ? '第2區號碼 (01~08)'
+        : '特別號 (01~49)';
+    }
+
+    async function syncFromLocalProxy() {
+      const url = document.getElementById('api-url-input').value.trim();
+      const btn = document.getElementById('btn-sync-api');
+      if (!url) {
+        showToast('請輸入本機代理 API 網址', 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '⏳ 連線抓取台彩官網中...';
+
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+
+        let hasData = false;
+        if (Array.isArray(data.super) && data.super.length > 0) {
+          drawsStore.super = normalizeDraws(data.super);
+          hasData = true;
+        }
+        const bigList = data.big || data.lotto;
+        if (Array.isArray(bigList) && bigList.length > 0) {
+          drawsStore.big = normalizeDraws(bigList);
+          hasData = true;
+        }
+
+        if (!hasData) throw new Error('回傳資料格式不符');
+
+        saveDraws(true);
+        renderAll();
+        closeModal('update-modal');
+        showToast('🎉 已成功從台灣彩券官網同步最新 10 期開獎資料！', 'success');
+      } catch (err) {
+        showToast(`無法連線本機抓號程式 (${err.message})，請先下載並執行 lottery_server.py，或改用「智慧貼上新聞文字」。`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 立即同步官網最新 10 期';
+      }
+    }
+
+    function handleSmartPasteImport() {
+      const text = document.getElementById('paste-textarea').value.trim();
+      const targetGame = document.querySelector('input[name="paste-target"]:checked').value;
+      if (!text) {
+        showToast('請先貼上開獎文字內容', 'error');
+        return;
+      }
+
+      const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      const extracted = [];
+
+      lines.forEach(line => {
+        const periodMatch = line.match(/(1\d{8})/);
+        const dateMatch = line.match(/(20\d{2}[\/\-]\d{1,2}[\/\-]\d{1,2})/);
+        let cleaned = line;
+        if (periodMatch) cleaned = cleaned.replace(periodMatch[0], ' ');
+        if (dateMatch) cleaned = cleaned.replace(dateMatch[0], ' ');
+
+        const nums = (cleaned.match(/\b\d{1,2}\b/g) || []).map(n => parseInt(n, 10));
+        if (periodMatch && nums.length >= 7) {
+          extracted.push({
+            period: periodMatch[1],
+            date: dateMatch ? dateMatch[1].replace(/-/g, '/') : new Date().toISOString().slice(0, 10).replace(/-/g, '/'),
+            main: nums.slice(0, 6).sort((a, b) => a - b),
+            special: nums[6]
+          });
+        }
+      });
+
+      if (extracted.length === 0) {
+        showToast('未能辨識出期別與 7 個獎號，請確認文字包含 9 碼期別（如 115000096）與 7 個數字。', 'error');
+        return;
+      }
+
+      mergeDrawsIntoStore(targetGame, extracted);
+      saveDraws(true);
+      document.getElementById('paste-textarea').value = '';
+      switchGame(targetGame);
+      closeModal('update-modal');
+      showToast(`✨ 成功解析並匯入 ${extracted.length} 期開獎紀錄！`, 'success');
+    }
+
+    function handleManualDrawSubmit(e) {
+      e.preventDefault();
+      const game = document.getElementById('man-game').value;
+      const isSuper = game === 'super';
+      const maxMain = isSuper ? 38 : 49;
+      const maxSp = isSuper ? 8 : 49;
+
+      const period = document.getElementById('man-period').value.trim();
+      const date = document.getElementById('man-date').value.trim();
+      const main = [];
+
+      for (let i = 1; i <= 6; i++) {
+        const v = parseInt(document.getElementById(`man-n${i}`).value, 10);
+        if (isNaN(v) || v < 1 || v > maxMain) {
+          showToast(`正獎號碼必須介於 01 ~ ${maxMain}`, 'error');
+          return;
+        }
+        main.push(v);
+      }
+
+      if (new Set(main).size !== 6) {
+        showToast('6 個正獎號碼不可重複！', 'error');
+        return;
+      }
+
+      const sp = parseInt(document.getElementById('man-sp').value, 10);
+      if (isNaN(sp) || sp < 1 || sp > maxSp) {
+        showToast(`${isSuper ? '第2區' : '特別號'}必須介於 01 ~ ${maxSp}`, 'error');
+        return;
+      }
+
+      mergeDrawsIntoStore(game, [{
+        period,
+        date,
+        main: main.sort((a, b) => a - b),
+        special: sp
+      }]);
+
+      saveDraws(true);
+      e.target.reset();
+      switchGame(game);
+      closeModal('update-modal');
+      showToast(`已新增第 ${period} 期開獎並自動完成對獎！`, 'success');
+    }
+
+    function mergeDrawsIntoStore(game, newItems) {
+      const map = new Map();
+      (drawsStore[game] || []).forEach(item => map.set(String(item.period), item));
+      newItems.forEach(item => {
+        map.set(String(item.period), {
+          period: String(item.period),
+          date: item.date,
+          main: item.main.map(Number).sort((a, b) => a - b),
+          special: Number(item.special)
+        });
+      });
+      drawsStore[game] = normalizeDraws(Array.from(map.values()));
+    }
+
+    function normalizeDraws(list) {
+      return list
+        .map(d => ({
+          period: String(d.period),
+          date: String(d.date).replace(/-/g, '/'),
+          main: d.main.map(Number).sort((a, b) => a - b),
+          special: Number(d.special)
+        }))
+        .sort((a, b) => b.period.localeCompare(a.period))
+        .slice(0, 10);
+    }
+
+    function restoreDefaultDraws() {
+      drawsStore = JSON.parse(JSON.stringify(DEFAULT_DRAWS));
+      localStorage.removeItem(STORAGE_KEYS.IS_SYNCED);
+      saveDraws(false);
+      renderAll();
+      closeModal('update-modal');
+      showToast('已還原為系統預設近 10 期資料', 'info');
+    }
+
+    function downloadPythonProxyScript() {
+      const pyCode = `#!/usr/bin/env python3
+"""
+台灣彩券（威力彩 & 大樂透）最新 10 期開獎資料本機抓取伺服器
+執行方式：python3 lottery_server.py
+啟動後監聽 http://localhost:8765/api/lottery
+"""
+import json
+import urllib.request
+import urllib.parse
+from datetime import datetime, timedelta
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+APIS = {
+    "super": ("https://api.taiwanlottery.com/TLCAPIWeB/Lottery/SuperLotto638Result", "superLotto638Res"),
+    "big": ("https://api.taiwanlottery.com/TLCAPIWeB/Lottery/Lotto649Result", "lotto649Res"),
+}
+
+def fetch_latest_10(game_key):
+    url, res_key = APIS[game_key]
+    now = datetime.now()
+    start = now - timedelta(days=90)
+    query = urllib.parse.urlencode({
+        "period": "",
+        "month": f"{start.year}-{start.month:02d}",
+        "endMonth": f"{now.year}-{now.month:02d}",
+        "pageNum": 1,
+        "pageSize": 20,
+    })
+    req = urllib.request.Request(
+        f"{url}?{query}",
+        headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+
+    raw_list = data.get("content", {}).get(res_key, []) or []
+    result = []
+    for item in raw_list:
+        nums = item.get("drawNumberSize") or item.get("drawNumberAppear") or []
+        if len(nums) >= 7:
+            result.append({
+                "period": str(item.get("period", "")),
+                "date": str(item.get("lotteryDate", ""))[:10].replace("-", "/"),
+                "main": sorted(int(x) for x in nums[:6]),
+                "special": int(nums[6]),
+            })
+    result.sort(key=lambda x: x["period"], reverse=True)
+    return result[:10]
+
+class Handler(BaseHTTPRequestHandler):
+    def _headers(self, code=200):
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def do_OPTIONS(self):
+        self._headers(204)
+
+    def do_GET(self):
+        if self.path.startswith("/api/lottery"):
+            try:
+                payload = {
+                    "updated_at": datetime.now().strftime("%Y/%m/%d %H:%M:%S"),
+                    "super": fetch_latest_10("super"),
+                    "big": fetch_latest_10("big"),
+                }
+                self._headers(200)
+                self.wfile.write(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+            except Exception as e:
+                self._headers(500)
+                self.wfile.write(json.dumps({"error": str(e)}, ensure_ascii=False).encode("utf-8"))
+        else:
+            self._headers(404)
+            self.wfile.write(b'{"error":"Not Found"}')
+
+if __name__ == "__main__":
+    server = HTTPServer(("127.0.0.1", 8765), Handler)
+    print("台彩抓號伺服器已啟動：http://localhost:8765/api/lottery (按 Ctrl+C 停止)")
+    server.serve_forever()
+`;
+      const blob = new Blob([pyCode], { type: 'text/x-python;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'lottery_server.py';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(link.href);
+      showToast('已下載 lottery_server.py（無需額外安裝套件，直接執行即可）', 'success');
+    }
+
+    // =========================================================================
+    // 9. TOAST NOTIFICATION
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const styles = {
+        success: 'bg-slate-900 text-white border-emerald-500',
+        error: 'bg-rose-950 text-rose-100 border-rose-500',
+        info: 'bg-slate-800 text-slate-100 border-indigo-400'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border-l-4 shadow-lg text-xs sm:text-sm font-semibold transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 10. INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      updateDataSourceBanner();
+      switchGame('super');
+    });
+  </script>
+</body>
+</html>
